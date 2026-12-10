@@ -16,6 +16,14 @@ COMO ABRIR
    O programa lembra a escolha na próxima vez.
 4. Toque. A barra "Entrada" (quadro Sinal) deve se mexer.
 
+ATRASO (LATÊNCIA)
+- Embaixo dos botões aparece a latência: "latência ~16 ms (blocos de 2.7 ms)".
+  Até uns 20 ms quase não se percebe; acima de 30 ms o som parece "atrasado".
+- "compartilhado, baixa latência" = o Windows aceitou blocos pequenos. Se aparecer só
+  "compartilhado" (blocos de 10 ms), o driver da placa de som não deixa menos que isso.
+- Caixa "Exclusivo": o programa usa a placa de som sozinho, com o menor atraso
+  possível. Os outros programas (YouTube, Spotify...) ficam sem som enquanto isso.
+
 O QUE TEM NA JANELA
 - Afinador: ponteiro, nota (Dó, Ré, Mi...) e quanto está fora em cents.
   Verde = afinado. Cordas soltas da guitarra: Mi2 Lá2 Ré3 Sol3 Si3 Mi4.
@@ -58,6 +66,9 @@ SE NÃO FUNCIONAR
 - Barra de entrada parada = a guitarra não está chegando: confira a Entrada
   escolhida e se o adaptador está na entrada de microfone. Clique em "Atualizar"
   se você ligou um fone ou placa de som depois de abrir o programa.
+- Estalos ou "picotes" no som: o computador não está dando conta de blocos tão pequenos.
+  Feche o programa, abra o guitarraamp.ini no Bloco de Notas e troque "bloco=128" por
+  "bloco=256" (ou 480). Mais alto = menos estalos, mas um pouco mais de atraso.
 - As configurações ficam em guitarraamp.ini, ao lado do programa.
   Apagar esse arquivo volta tudo ao padrão.
 

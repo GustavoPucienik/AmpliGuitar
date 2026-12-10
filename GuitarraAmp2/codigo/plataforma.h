@@ -21,11 +21,15 @@ int   audio_iniciar(void);
 void  audio_finalizar(void);
 void  audio_listar(ListaDispositivos *l);
 /* idx = -1 usa o padrão do sistema. Devolve 1 se abriu; msg recebe o motivo do erro. */
-int   audio_abrir(Motor *m, int idx_in, int idx_out, int exclusivo, char *msg, int tam_msg);
+/* bloco: período pedido em quadros no Windows (0 = 128); maior = mais latência, menos estalos. */
+int   audio_abrir(Motor *m, int idx_in, int idx_out, int exclusivo, int bloco, char *msg, int tam_msg);
 void  audio_fechar(void);
 int   audio_aberto(void);
 int   audio_tocando(void);   /* aberto e rodando (0 se o dispositivo caiu) */
-float audio_latencia_ms(void);
+float audio_latencia_ms(void);      /* buffers de entrada + saída, como o dispositivo aceitou */
+float audio_periodo_ms(void);       /* maior período (bloco) entre entrada e saída */
+int   audio_taxa_dispositivo(void); /* taxa interna da saída, em Hz */
+int   audio_exclusivo(void);        /* 1 se abriu em modo exclusivo */
 const char *audio_nome_entrada(void);
 const char *audio_nome_saida(void);
 const char *audio_backend(void);

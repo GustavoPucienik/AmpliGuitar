@@ -30,6 +30,8 @@ static Preset g_presets[NPRESETS];
 static int    g_preset_sel = 0;
 static ListaDispositivos g_disp;
 static int    g_sel_in = -1, g_sel_out = -1;      /* -1 = padrão */
+static int    g_exclusivo = 0;                    /* WASAPI em modo exclusivo */
+static int    g_bloco = 128;                      /* período pedido ao Windows, em quadros (ini: bloco) */
 static char   g_pasta[1024], g_ini[1100], g_ir_caminho[1024];
 static char   g_status[600] = "";
 static int    g_status_erro = 0;
@@ -62,6 +64,7 @@ static void salvar_config(void)
     fprintf(f, "[config]\n");
     fprintf(f, "entrada=%s\n", g_sel_in >= 0 ? g_disp.in[g_sel_in] : "");
     fprintf(f, "saida=%s\n", g_sel_out >= 0 ? g_disp.out[g_sel_out] : "");
+    fprintf(f, "exclusivo=%d\n", g_exclusivo);
     fprintf(f, "preset=%d\n", g_preset_sel);
     fprintf(f, "ir=%s\n", g_ir_caminho);
     fprintf(f, "bpm=%.0f\ncompasso=%d\nmetronomo_volume=%.2f\n", g_m.bpm, g_m.compasso, g_m.metro_vol);
@@ -99,6 +102,8 @@ static void carregar_config(char *entrada, char *saida)
         if (sec < 0) {
             if (!strcmp(k, "entrada")) snprintf(entrada, NOME_DISP, "%s", v);
             else if (!strcmp(k, "saida")) snprintf(saida, NOME_DISP, "%s", v);
+            else if (!strcmp(k, "exclusivo")) g_exclusivo = iv != 0;
+            else if (!strcmp(k, "bloco")) g_bloco = iv < 32 ? 32 : (iv > 2048 ? 2048 : iv);
             else if (!strcmp(k, "preset") && iv >= 0 && iv < NPRESETS) g_preset_sel = iv;
             else if (!strcmp(k, "ir")) snprintf(g_ir_caminho, sizeof g_ir_caminho, "%s", v);
             else if (!strcmp(k, "bpm")) g_m.bpm = fv < 30 ? 90 : (fv > 240 ? 240 : fv);
@@ -148,9 +153,15 @@ static int g_audio_caiu = 0;   /* já avisou que o dispositivo parou */
 
 static void status_audio_ok(void)
 {
-    char msg[256];
-    snprintf(msg, sizeof msg, "%s  →  %s   |   latência ~%.0f ms   |   %s",
-             audio_nome_entrada(), audio_nome_saida(), audio_latencia_ms(), audio_backend());
+    /* modo do WASAPI: com período abaixo de 10 ms no compartilhado, o Windows aceitou a baixa latência */
+    const char *modo = "";
+    if (!strcmp(audio_backend(), "WASAPI"))
+        modo = audio_exclusivo() ? "exclusivo  |  "
+             : audio_periodo_ms() < 9.5f ? "compartilhado, baixa latência  |  " : "compartilhado  |  ";
+    char msg[320];
+    snprintf(msg, sizeof msg, "%.30s → %.30s  |  latência ~%.0f ms (blocos de %.1f ms)  |  %s%s %.1f kHz",
+             audio_nome_entrada(), audio_nome_saida(), audio_latencia_ms(), audio_periodo_ms(),
+             modo, audio_backend(), audio_taxa_dispositivo() / 1000.0f);
     status(0, msg);
 }
 
@@ -158,8 +169,10 @@ static void abrir_audio(void)
 {
     char msg[256];
     g_audio_caiu = 0;
-    if (audio_abrir(&g_m, g_sel_in, g_sel_out, 0, msg, sizeof msg)) status_audio_ok();
-    else status(1, msg);
+    if (audio_abrir(&g_m, g_sel_in, g_sel_out, g_exclusivo, g_bloco, msg, sizeof msg)) {
+        if (g_exclusivo && !audio_exclusivo()) status(1, msg);   /* pediu exclusivo e não conseguiu */
+        else status_audio_ok();
+    } else status(1, msg);
 }
 
 /* Troca o IR em uso (NULL = caixa interna).
@@ -504,7 +517,18 @@ int main(void)
             if (g_sel_out >= g_disp.qtd_out) g_sel_out = -1;
             MONTAR_LISTAS();
         }
-        texto(g_fonte, g_status, 20, 50, 15, g_status_erro ? COR_VERMELHO : COR_FRACO);
+        {   /* status: diminui a letra se não couber antes da caixa "Exclusivo" */
+            float tam = 15;
+            while (tam > 11 && MeasureTextEx(g_fonte, g_status, tam, 0).x > 920) tam -= 1;
+            texto(g_fonte, g_status, 20, 50, tam, g_status_erro ? COR_VERMELHO : COR_FRACO);
+        }
+#ifdef _WIN32
+        {   /* WASAPI exclusivo: menor latência, mas os outros programas ficam sem som */
+            int ex = g_exclusivo;
+            caixa(953, 46, "Exclusivo", &ex);
+            if (ex != g_exclusivo) { g_exclusivo = ex; abrir_audio(); salvar_config(); }
+        }
+#endif
 
         /* ---------- coluna 1: afinador e medidores ---------- */
         Rectangle ra = {20, 80, 340, 300};

@@ -72,7 +72,7 @@ void audio_listar(ListaDispositivos *l)
     for (int i = 0; i < l->qtd_out; i++) copiar_nome(l->out[i], g_out[i].name);
 }
 
-int audio_abrir(Motor *m, int idx_in, int idx_out, int exclusivo, char *msg, int tam_msg)
+int audio_abrir(Motor *m, int idx_in, int idx_out, int exclusivo, int bloco, char *msg, int tam_msg)
 {
     audio_fechar();
     g_motor = m;
@@ -84,15 +84,31 @@ int audio_abrir(Motor *m, int idx_in, int idx_out, int exclusivo, char *msg, int
     cfg.playback.format    = ma_format_f32;
     cfg.playback.channels  = 2;
     cfg.sampleRate         = TAXA;
+#ifdef _WIN32
+    /* WASAPI: pede um período pequeno (128 quadros = 2,7 ms). Para o modo de baixa latência
+       (IAudioClient3) o miniaudio arredonda o pedido para baixo até um múltiplo do período
+       fundamental do driver, sobe até o mínimo dele e só usa o modo se o resultado não ficar
+       menor que o pedido. Com 240 (5 ms) e um driver de passo 32, dava 224 < 240 e ele caía
+       nos 10 ms de sempre; 128 é múltiplo dos passos comuns. Estalos? Aumente "bloco" no .ini. */
+    cfg.periodSizeInFrames = bloco > 0 ? (ma_uint32)bloco : 128;
+    /* Baixa latência só funciona com a taxa nativa do dispositivo: se ele não estiver em 48 kHz,
+       a conversão é feita pelo miniaudio (não pelo Windows), e assim ela continua valendo. */
+    cfg.wasapi.noAutoConvertSRC = MA_TRUE;
+    cfg.wasapi.usage = ma_wasapi_usage_pro_audio;   /* prioridade de áudio profissional (MMCSS) */
+#else
+    (void)bloco;
     cfg.periodSizeInMilliseconds = 5;
+#endif
     cfg.performanceProfile = ma_performance_profile_low_latency;
     cfg.dataCallback       = callback;
     if (exclusivo) cfg.capture.shareMode = cfg.playback.shareMode = ma_share_mode_exclusive;
 
     ma_result r = ma_device_init(&g_ctx, &cfg, &g_dev);
+    int caiu_para_compartilhado = 0;
     if (r != MA_SUCCESS && exclusivo) {
         cfg.capture.shareMode = cfg.playback.shareMode = ma_share_mode_shared;
         r = ma_device_init(&g_ctx, &cfg, &g_dev);
+        caiu_para_compartilhado = (r == MA_SUCCESS);
     }
     if (r != MA_SUCCESS) {
         snprintf(msg, tam_msg, "Não consegui abrir o áudio: %s", ma_result_description(r));
@@ -104,7 +120,9 @@ int audio_abrir(Motor *m, int idx_in, int idx_out, int exclusivo, char *msg, int
         return 0;
     }
     g_dev_ok = 1;
-    snprintf(msg, tam_msg, "Áudio ligado.");
+    snprintf(msg, tam_msg, caiu_para_compartilhado
+             ? "O modo exclusivo não está disponível neste dispositivo; usando o compartilhado."
+             : "Áudio ligado.");
     return 1;
 }
 
@@ -123,12 +141,32 @@ const char *audio_nome_entrada(void) { return g_dev_ok ? g_dev.capture.name : "-
 const char *audio_nome_saida(void)   { return g_dev_ok ? g_dev.playback.name : "-"; }
 const char *audio_backend(void)      { return g_ctx_ok ? ma_get_backend_name(g_ctx.backend) : "-"; }
 
+/* Tempos em ms do que o dispositivo realmente aceitou (os quadros internos estão na taxa do
+   dispositivo, que pode não ser 48 kHz). */
+static double ms_internos(double quadros, ma_uint32 taxa) { return 1000.0 * quadros / (taxa ? taxa : TAXA); }
+
 float audio_latencia_ms(void)
 {
     if (!g_dev_ok) return 0.0f;
-    double f = (double)g_dev.capture.internalPeriodSizeInFrames * g_dev.capture.internalPeriods
-             + (double)g_dev.playback.internalPeriodSizeInFrames * g_dev.playback.internalPeriods;
-    return (float)(1000.0 * f / (g_dev.sampleRate ? g_dev.sampleRate : TAXA));
+    return (float)(ms_internos((double)g_dev.capture.internalPeriodSizeInFrames * g_dev.capture.internalPeriods,
+                               g_dev.capture.internalSampleRate)
+                 + ms_internos((double)g_dev.playback.internalPeriodSizeInFrames * g_dev.playback.internalPeriods,
+                               g_dev.playback.internalSampleRate));
+}
+
+float audio_periodo_ms(void)
+{
+    if (!g_dev_ok) return 0.0f;
+    double a = ms_internos(g_dev.capture.internalPeriodSizeInFrames, g_dev.capture.internalSampleRate);
+    double b = ms_internos(g_dev.playback.internalPeriodSizeInFrames, g_dev.playback.internalSampleRate);
+    return (float)(a > b ? a : b);
+}
+
+int audio_taxa_dispositivo(void) { return g_dev_ok ? (int)g_dev.playback.internalSampleRate : 0; }
+
+int audio_exclusivo(void)
+{
+    return g_dev_ok && g_dev.playback.shareMode == ma_share_mode_exclusive;
 }
 
 /* ------------------------------------------------------------------ */
