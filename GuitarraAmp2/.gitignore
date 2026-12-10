@@ -1,5 +1,6 @@
 # binários e arquivos gerados ao rodar
 *.exe
+!/GuitarraAmp.exe
 *.o
 guitarraamp
 guitarraamp.ini
