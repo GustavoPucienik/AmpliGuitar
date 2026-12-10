@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.GuitarraAmp" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF181818</item>
+        <item name="android:statusBarColor">#FF181818</item>
+        <item name="android:navigationBarColor">#FF181818</item>
+    </style>
+</resources>
