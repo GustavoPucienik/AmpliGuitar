@@ -141,14 +141,45 @@ static void status(int erro, const char *msg)
     g_status_erro = erro;
 }
 
+static const char MSG_AUDIO_CAIU[] =
+    "O áudio parou: a entrada ou a saída foi desconectada? Religue o cabo "
+    "ou escolha outro dispositivo e clique em Aplicar.";
+static int g_audio_caiu = 0;   /* já avisou que o dispositivo parou */
+
+static void status_audio_ok(void)
+{
+    char msg[256];
+    snprintf(msg, sizeof msg, "%s  →  %s   |   latência ~%.0f ms   |   %s",
+             audio_nome_entrada(), audio_nome_saida(), audio_latencia_ms(), audio_backend());
+    status(0, msg);
+}
+
 static void abrir_audio(void)
 {
     char msg[256];
-    if (audio_abrir(&g_m, g_sel_in, g_sel_out, 0, msg, sizeof msg)) {
-        snprintf(msg, sizeof msg, "%s  →  %s   |   latência ~%.0f ms   |   %s",
-                 audio_nome_entrada(), audio_nome_saida(), audio_latencia_ms(), audio_backend());
-        status(0, msg);
-    } else status(1, msg);
+    g_audio_caiu = 0;
+    if (audio_abrir(&g_m, g_sel_in, g_sel_out, 0, msg, sizeof msg)) status_audio_ok();
+    else status(1, msg);
+}
+
+/* Troca o IR em uso (NULL = caixa interna).
+   Com o áudio rodando, o callback adota o novo IR (ir_novo) e devolve o antigo (ir_velho).
+   Se o áudio estiver parado (dispositivo desconectado) o callback não roda e esperar por
+   ele travaria a janela: nesse caso fecha o áudio, troca direto e tenta reabrir. */
+static void trocar_ir(IR *ir)
+{
+    if (g_m.ir_velho) { free(g_m.ir_velho); g_m.ir_velho = NULL; }
+    double limite = GetTime() + 0.5;
+    while (g_m.ir_novo && audio_tocando() && GetTime() < limite) WaitTime(0.005);   /* troca anterior */
+
+    if (ir && !g_m.ir_novo && audio_tocando()) { g_m.ir_novo = ir; return; }
+
+    int reabrir = audio_aberto();
+    audio_fechar();                                 /* daqui em diante o callback não roda */
+    free(g_m.ir_novo);  g_m.ir_novo = NULL;
+    free(g_m.ir_velho); g_m.ir_velho = NULL;
+    IR *velho = g_m.ir; g_m.ir = ir; free(velho);
+    if (reabrir) abrir_audio();
 }
 
 static void carregar_ir(const char *caminho)
@@ -158,28 +189,38 @@ static void carregar_ir(const char *caminho)
     IR *ir = ir_criar(a, n, GetFileName(caminho));
     free(a);
     if (!ir) { status(1, "Sem memória para o IR."); return; }
-    while (g_m.ir_novo || g_m.ir_velho) {      /* espera troca anterior */
-        if (g_m.ir_velho) { free(g_m.ir_velho); g_m.ir_velho = NULL; }
-        if (!audio_aberto()) { free(g_m.ir_novo); g_m.ir_novo = NULL; }
-        WaitTime(0.005);
-    }
-    if (audio_aberto()) g_m.ir_novo = ir;
-    else { IR *velho = g_m.ir; g_m.ir = ir; free(velho); }
+    char msg[300]; snprintf(msg, sizeof msg, "IR carregado: %s (%.0f ms)", ir->nome, 1000.0f * ir->n / TAXA);
+    int ligado = audio_aberto();
+    trocar_ir(ir);
     snprintf(g_ir_caminho, sizeof g_ir_caminho, "%s", caminho);
     g_m.p.caixa_on = 1;
-    char msg[300]; snprintf(msg, sizeof msg, "IR carregado: %s (%.0f ms)", ir->nome, 1000.0f * ir->n / TAXA);
-    status(0, msg);
+    if (ligado && !audio_tocando()) {
+        char m2[600]; snprintf(m2, sizeof m2, "%s. Mas: %s", msg, MSG_AUDIO_CAIU);
+        status(1, m2); g_audio_caiu = 1;
+    } else status(0, msg);
 }
 
 static void usar_caixa_interna(void)
 {
-    if (audio_aberto()) {
-        /* pede ao áudio para soltar o IR: troca por "nenhum" com segurança */
-        audio_fechar();
-        free(g_m.ir); g_m.ir = NULL;
-        abrir_audio();
-    } else { free(g_m.ir); g_m.ir = NULL; }
+    trocar_ir(NULL);
     g_ir_caminho[0] = 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Gravação: a fila é enchida pelo áudio e esvaziada aqui (na janela)  */
+/* ------------------------------------------------------------------ */
+static unsigned long g_amostras_gravadas = 0;
+
+static void descarregar_gravacao(void)
+{
+    static float tmp[8192];
+    unsigned esc = g_m.grav_esc;
+    while (g_m.grav_lei != esc) {
+        int n = 0;
+        while (g_m.grav_lei != esc && n < 8192) { tmp[n++] = g_m.grav[g_m.grav_lei % GRAV_BUF]; g_m.grav_lei++; }
+        gravador_escrever(tmp, n);
+        g_amostras_gravadas += (unsigned long)n;
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -369,8 +410,6 @@ int main(void)
     int compasso_idx = g_m.compasso == 2 ? 0 : g_m.compasso == 3 ? 1 : g_m.compasso == 6 ? 3 : 2;
     float bpm_f = g_m.bpm, metro_vol = g_m.metro_vol;
     char arq_gravacao[1200] = "", nome_gravacao[300] = "";
-    unsigned long amostras_gravadas = 0;
-    static float tmp[8192];
 
     while (!WindowShouldClose()) {
         double agora = GetTime();
@@ -389,6 +428,13 @@ int main(void)
 
         /* IR antigo devolvido pelo áudio */
         if (g_m.ir_velho) { free(g_m.ir_velho); g_m.ir_velho = NULL; }
+
+        /* dispositivo desconectado (o miniaudio para o áudio) ou religado */
+        if (audio_aberto()) {
+            int tocando = audio_tocando();
+            if (!tocando && !g_audio_caiu) { g_audio_caiu = 1; status(1, MSG_AUDIO_CAIU); }
+            else if (tocando && g_audio_caiu) { g_audio_caiu = 0; status_audio_ok(); }
+        }
 
         /* --------- arquivos arrastados para a janela (IR) --------- */
         if (IsFileDropped()) {
@@ -432,15 +478,7 @@ int main(void)
         }
 
         /* --------- gravação: tira da fila e escreve no disco --------- */
-        if (g_m.gravando || g_m.grav_esc != g_m.grav_lei) {
-            unsigned esc = g_m.grav_esc;
-            while (g_m.grav_lei != esc) {
-                int n = 0;
-                while (g_m.grav_lei != esc && n < 8192) { tmp[n++] = g_m.grav[g_m.grav_lei % GRAV_BUF]; g_m.grav_lei++; }
-                gravador_escrever(tmp, n);
-                amostras_gravadas += (unsigned long)n;
-            }
-        }
+        if (g_m.gravando || g_m.grav_esc != g_m.grav_lei) descarregar_gravacao();
 
         /* ================== desenho ================== */
         /* a interface é desenhada em 1120x700 e esticada para o tamanho da janela */
@@ -565,7 +603,7 @@ int main(void)
                 snprintf(nome_gravacao, sizeof nome_gravacao, "Gravacao_%s.wav", dh);
                 snprintf(arq_gravacao, sizeof arq_gravacao, "%s" SEP "%s", pasta, nome_gravacao);
                 if (gravador_iniciar(arq_gravacao)) {
-                    g_m.grav_lei = g_m.grav_esc; amostras_gravadas = 0; g_m.gravando = 1;
+                    g_m.grav_lei = g_m.grav_esc; g_m.grav_perdidas = 0; g_amostras_gravadas = 0; g_m.gravando = 1;
                 } else status(1, "Não consegui criar o arquivo de gravação.");
             }
         } else {
@@ -575,14 +613,17 @@ int main(void)
             GuiSetStyle(BUTTON, BASE_COLOR_NORMAL, cor_antiga);
             if (parar) {
                 g_m.gravando = 0;
-                WaitTime(0.03);
-                unsigned esc = g_m.grav_esc; int n = 0;
-                while (g_m.grav_lei != esc) {
-                    tmp[n++] = g_m.grav[g_m.grav_lei % GRAV_BUF]; g_m.grav_lei++;
-                    if (n == 8192 || g_m.grav_lei == esc) { gravador_escrever(tmp, n); amostras_gravadas += (unsigned long)n; n = 0; }
-                }
+                WaitTime(0.03);                     /* deixa o bloco de áudio em andamento terminar */
+                descarregar_gravacao();
                 gravador_parar();
-                char msg[400]; snprintf(msg, sizeof msg, "Gravação salva: gravacoes" SEP "%s", nome_gravacao); status(0, msg);
+                char msg[600];
+                unsigned perdidas = g_m.grav_perdidas;
+                if (perdidas)
+                    snprintf(msg, sizeof msg, "Gravação salva: gravacoes" SEP "%s.  ATENÇÃO: perdeu %.1f s "
+                             "(o programa ficou parado, ex.: janela arrastada).",
+                             nome_gravacao, (double)perdidas / TAXA);
+                else snprintf(msg, sizeof msg, "Gravação salva: gravacoes" SEP "%s", nome_gravacao);
+                status(perdidas != 0, msg);
             }
         }
         if (GuiButton((Rectangle){x + 160, y, 152, 30}, "Abrir pasta")) {
@@ -591,10 +632,11 @@ int main(void)
         }
         y += 38;
         {
-            int seg = (int)(amostras_gravadas / TAXA);
+            int seg = (int)(g_amostras_gravadas / TAXA);
             if (g_m.gravando) {
                 if (((int)(agora * 2)) % 2) DrawCircle((int)x + 6, (int)y + 9, 6, COR_VERMELHO);
-                texto(g_fonte, TextFormat("Gravando  %02d:%02d", seg / 60, seg % 60), x + 18, y, 16, COR_VERMELHO);
+                texto(g_fonte, TextFormat("Gravando  %02d:%02d%s", seg / 60, seg % 60,
+                                          g_m.grav_perdidas ? "  (perdeu trechos!)" : ""), x + 18, y, 16, COR_VERMELHO);
             } else if (nome_gravacao[0])
                 texto(g_fonte, TextFormat("Última: %s (%02d:%02d)", nome_gravacao, seg / 60, seg % 60), x, y, 14, COR_FRACO);
             else texto(g_fonte, "Grava só a guitarra (sem o metrônomo).", x, y, 14, COR_FRACO);
@@ -650,9 +692,9 @@ int main(void)
         quadro++;
     }
 
-    if (g_m.gravando) { g_m.gravando = 0; gravador_parar(); }
     salvar_config();
-    audio_finalizar();
+    audio_finalizar();                      /* para o áudio antes: nada mais entra na fila */
+    if (g_m.gravando) { g_m.gravando = 0; descarregar_gravacao(); gravador_parar(); }
     motor_liberar(&g_m);
     UnloadFont(g_fonte); UnloadFont(g_fonte_neg); UnloadFont(g_fonte_grande);
     UnloadRenderTexture(tela);

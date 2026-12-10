@@ -195,6 +195,7 @@ typedef struct {
     volatile unsigned afin_pos;
     /* gravação (fila de uma escrita / uma leitura) */
     float *grav; volatile unsigned grav_esc, grav_lei;
+    volatile unsigned grav_perdidas;   /* amostras jogadas fora com a fila cheia */
 } Motor;
 
 static const Preset PRESET_PADRAO = {
@@ -337,6 +338,7 @@ static void motor_bloco(Motor *m, const float *in, int canais_in, float *out, in
         if (gravando) {
             unsigned e = m->grav_esc;
             if (e - m->grav_lei < GRAV_BUF) { m->grav[e % GRAV_BUF] = x; m->grav_esc = e + 1; }
+            else m->grav_perdidas++;
         }
 
         /* metrônomo */

@@ -115,6 +115,10 @@ void audio_fechar(void)
 }
 
 int audio_aberto(void) { return g_dev_ok; }
+
+/* O miniaudio para o dispositivo sozinho quando ele é desconectado (e, no Windows,
+   religa quando o mesmo dispositivo volta). Aberto mas parado = sem som. */
+int audio_tocando(void) { return g_dev_ok && ma_device_get_state(&g_dev) == ma_device_state_started; }
 const char *audio_nome_entrada(void) { return g_dev_ok ? g_dev.capture.name : "-"; }
 const char *audio_nome_saida(void)   { return g_dev_ok ? g_dev.playback.name : "-"; }
 const char *audio_backend(void)      { return g_ctx_ok ? ma_get_backend_name(g_ctx.backend) : "-"; }

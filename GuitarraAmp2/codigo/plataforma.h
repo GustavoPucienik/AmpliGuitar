@@ -24,6 +24,7 @@ void  audio_listar(ListaDispositivos *l);
 int   audio_abrir(Motor *m, int idx_in, int idx_out, int exclusivo, char *msg, int tam_msg);
 void  audio_fechar(void);
 int   audio_aberto(void);
+int   audio_tocando(void);   /* aberto e rodando (0 se o dispositivo caiu) */
 float audio_latencia_ms(void);
 const char *audio_nome_entrada(void);
 const char *audio_nome_saida(void);
