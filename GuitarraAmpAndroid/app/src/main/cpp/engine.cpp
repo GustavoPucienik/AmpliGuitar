@@ -148,6 +148,9 @@ Result Engine::openStreams(int inputId, int outputId, bool lowLatency)
     /* começo do fluxo: descarta o que acumulou na entrada e deixa uma folga */
     mDrain = 20;
     mCushion = lowLatency ? 1 : 2;
+    mInBurst = mIn->getFramesPerBurst();
+    mSteady = 0;
+    mAvgAvail = mTargetAvail = 0.0f;
     mInRaw = mIn.get();
 
     r = mIn->requestStart();
@@ -248,19 +251,69 @@ DataCallbackResult Engine::onAudioReady(AudioStream *stream, void *audioData, in
         return DataCallbackResult::Continue;
     }
 
+    /* ---- compensação de relógio ----
+       Entrada e saída em aparelhos diferentes (ex.: interface USB + fone do celular)
+       andam com relógios um pouco diferentes. Sem correção, a folga na entrada cresce
+       (latência subindo) ou acaba (buracos no som). Mede a folga média e, quando ela
+       se afasta da folga natural, joga fora ou repete UMA amostra por bloco. */
+    int ajuste = 0;   /* +1 = descartar uma amostra; -1 = repetir uma amostra */
+    if (in) {
+        auto av = in->getAvailableFrames();
+        if (av) {
+            float disp = (float)av.value();
+            if (mSteady < kWarmupCallbacks) {
+                /* aquecimento: aprende a folga natural deste par de dispositivos */
+                mAvgAvail = mSteady == 0 ? disp : mAvgAvail + 0.05f * (disp - mAvgAvail);
+                if (++mSteady == kWarmupCallbacks) mTargetAvail = mAvgAvail;
+            } else {
+                mAvgAvail += 0.01f * (disp - mAvgAvail);
+                float tol = (float)(mInBurst > 48 ? mInBurst : 48);
+                if (disp > mTargetAvail + 8.0f * tol + numFrames) {
+                    /* pulo grande (o sistema travou um instante): volta direto para a folga */
+                    int sobra = (int)(disp - mTargetAvail);
+                    while (sobra > 0) {
+                        int n = sobra > kMaxFrames ? kMaxFrames : sobra;
+                        auto rr = in->read(mInBuf.data(), n, 0);
+                        if (!rr || rr.value() <= 0) break;
+                        sobra -= rr.value();
+                    }
+                    mAvgAvail = mTargetAvail;
+                    mCorrections.fetch_add(1, std::memory_order_relaxed);
+                } else if (mAvgAvail > mTargetAvail + tol) {
+                    ajuste = 1;
+                    mAvgAvail -= 1.0f;
+                } else if (mAvgAvail < mTargetAvail - 0.5f * tol) {
+                    ajuste = -1;
+                    mAvgAvail += 1.0f;
+                }
+            }
+        }
+    }
+    if (ajuste == 1) {
+        auto rr = in->read(mInBuf.data(), 1, 0);   /* descarta uma amostra */
+        if (rr && rr.value() == 1) mCorrections.fetch_add(1, std::memory_order_relaxed);
+    }
+
     int feito = 0;
     while (feito < numFrames) {
         int pedaco = numFrames - feito;
         if (pedaco > kMaxFrames) pedaco = kMaxFrames;
+        /* repetir uma amostra: lê uma a menos e duplica a última */
+        int pedir = (ajuste == -1 && pedaco > 1) ? pedaco - 1 : pedaco;
+        if (pedir != pedaco) { ajuste = 0; mCorrections.fetch_add(1, std::memory_order_relaxed); }
         int lidos = 0;
         if (in) {
-            auto rr = in->read(mInBuf.data(), pedaco, 0);
+            auto rr = in->read(mInBuf.data(), pedir, 0);
             if (rr) lidos = rr.value();
         }
         if (lidos < pedaco) {
-            memset(mInBuf.data() + (size_t)lidos * mInChannels, 0,
-                   sizeof(float) * (size_t)(pedaco - lidos) * mInChannels);
-            mInputShortfalls.fetch_add(1, std::memory_order_relaxed);
+            if (lidos < pedir) mInputShortfalls.fetch_add(1, std::memory_order_relaxed);
+            /* completa repetindo a última amostra (ou silêncio se não veio nada):
+               segurar o valor estala bem menos que pular para zero */
+            float *b = mInBuf.data();
+            for (int f = lidos; f < pedaco; f++)
+                for (int c = 0; c < mInChannels; c++)
+                    b[(size_t)f * mInChannels + c] = lidos > 0 ? b[(size_t)(lidos - 1) * mInChannels + c] : 0.0f;
         }
         motor_bloco(mMotor, mInBuf.data(), mInChannels, out + (size_t)feito * outCh, outCh, pedaco);
         feito += pedaco;
@@ -332,7 +385,7 @@ float Engine::getLatencyMs()
     return (float)(1000.0 * frames / sr);
 }
 
-void Engine::getInfo(int o[12])
+void Engine::getInfo(int o[14])
 {
     std::lock_guard<std::mutex> g(mLock);
     bool ok = mIn && mOut;
@@ -350,6 +403,8 @@ void Engine::getInfo(int o[12])
     if (ok) { auto x = mOut->getXRunCount(); if (x) xr = x.value(); }
     o[10] = xr;
     o[11] = mRestarts;
+    o[12] = mInputShortfalls;
+    o[13] = mCorrections;
 }
 
 std::string Engine::lastError()

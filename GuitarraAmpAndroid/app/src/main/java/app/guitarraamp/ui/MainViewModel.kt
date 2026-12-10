@@ -40,6 +40,8 @@ data class UiState(
     val latencyMs: Float = 0f,
     val info: EngineInfo = EngineInfo(),
     val error: String? = null,
+    /** o aparelho confirma suporte a entrada sem processamento */
+    val unprocessedSupported: Boolean = false,
     val preset: Preset = Preset(),
 ) {
     val outputIsBluetooth: Boolean
@@ -56,6 +58,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         AudioEngine.create()
+        _state.update { it.copy(unprocessedSupported = devices.unprocessedSupported) }
         AudioEngine.setPreset(_state.value.preset.toFloatArray())
 
         viewModelScope.launch {

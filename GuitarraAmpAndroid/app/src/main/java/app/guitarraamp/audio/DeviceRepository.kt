@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,14 @@ class DeviceRepository(context: Context) {
         am.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
     }
 
+    /**
+     * O aparelho declara suportar entrada sem processamento (sem AGC / redução de ruído)?
+     * Muitos aceitam o pedido InputPreset::Unprocessed e ignoram em silêncio, então só esta
+     * propriedade confirma.
+     */
+    val unprocessedSupported: Boolean =
+        am.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+
     fun close() = am.unregisterAudioDeviceCallback(callback)
 
     fun refresh() {
@@ -56,7 +65,9 @@ class DeviceRepository(context: Context) {
             val final = if ((contagem[nome] ?: 0) > 1) {
                 val n = (vistos[nome] ?: 0) + 1
                 vistos[nome] = n
-                val extra = d.address.takeIf { it.isNotBlank() } ?: "$n"
+                // getAddress() só existe a partir do Android 9 (API 28)
+                val endereco = if (Build.VERSION.SDK_INT >= 28) d.address else ""
+                val extra = endereco.takeIf { it.isNotBlank() } ?: "$n"
                 "$nome ($extra)"
             } else nome
             AudioDevice(d.id, final, d.type)
@@ -78,7 +89,7 @@ class DeviceRepository(context: Context) {
             AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB: $produto"
             AudioDeviceInfo.TYPE_LINE_ANALOG -> "Linha analógica"
             AudioDeviceInfo.TYPE_HDMI -> "HDMI"
-            AudioDeviceInfo.TYPE_HEARING_AID -> "Aparelho auditivo: $produto"
+            TYPE_HEARING_AID -> "Aparelho auditivo: $produto"
             TYPE_BLE_HEADSET, TYPE_BLE_SPEAKER -> "Bluetooth LE: $produto"
             else -> "Tipo ${d.type}: $produto"
         }
@@ -105,15 +116,16 @@ class DeviceRepository(context: Context) {
         AudioDeviceInfo.TYPE_USB_ACCESSORY,
         AudioDeviceInfo.TYPE_LINE_ANALOG,
         AudioDeviceInfo.TYPE_HDMI,
-        AudioDeviceInfo.TYPE_HEARING_AID,
+        TYPE_HEARING_AID,
         TYPE_BLE_HEADSET,
         TYPE_BLE_SPEAKER,
     )
 
     companion object {
-        // constantes do Android 12 (API 31); os valores fixos funcionam em qualquer versão
+        // constantes de versões mais novas (API 28 e 31); os valores fixos funcionam em qualquer versão
         private const val TYPE_BLE_HEADSET = 26
         private const val TYPE_BLE_SPEAKER = 27
+        private const val TYPE_HEARING_AID = 23   // API 28
 
         fun ehBluetooth(tipo: Int) = tipo == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
             tipo == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || tipo == TYPE_BLE_HEADSET || tipo == TYPE_BLE_SPEAKER

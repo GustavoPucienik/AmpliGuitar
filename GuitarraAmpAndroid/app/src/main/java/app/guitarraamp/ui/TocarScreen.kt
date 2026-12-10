@@ -161,9 +161,14 @@ fun TocarScreen(state: UiState, vm: MainViewModel) {
             val i = state.info
             Text(
                 "Entrada ${i.inRate} Hz · ${i.inChannels} canal(is) · ${if (i.inExclusive) "exclusivo" else "compartilhado"} · " +
-                    (if (i.unprocessed) "sem processamento" else "VoiceRecognition") +
+                    when {
+                        !i.unprocessed -> "VoiceRecognition"
+                        state.unprocessedSupported -> "sem processamento"
+                        else -> "sem processamento pedido (o aparelho não confirma)"
+                    } +
                     "\nSaída ${i.outRate} Hz · ${if (i.outExclusive) "exclusivo" else "compartilhado"} · " +
-                    "buffer ${i.outBuffer} (burst ${i.outBurst}) · falhas ${i.xruns} · reaberturas ${i.restarts}",
+                    "buffer ${i.outBuffer} (burst ${i.outBurst}) · falhas ${i.xruns} · reaberturas ${i.restarts}" +
+                    "\nFaltas na entrada ${i.shortfalls} · correções de relógio ${i.corrections}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

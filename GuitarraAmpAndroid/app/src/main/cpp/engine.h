@@ -35,7 +35,7 @@ public:
     float getFrequency();
     float getLatencyMs();
     /* ver jni_bridge.cpp / AudioEngine.kt para a ordem dos campos */
-    void getInfo(int out[12]);
+    void getInfo(int out[14]);
     std::string lastError();
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream *stream, void *audioData,
@@ -49,6 +49,7 @@ private:
 
     static constexpr int kMaxFrames = 4096;   /* frames lidos da entrada por vez */
     static constexpr int kPresetFloats = 16;  /* campos numéricos do struct Preset */
+    static constexpr int kWarmupCallbacks = 200;   /* ~1 s para aprender a folga natural */
 
     Motor *mMotor = nullptr;
 
@@ -59,6 +60,12 @@ private:
     int mInChannels = 1;
     std::atomic<int> mDrain{0};
     std::atomic<int> mCushion{0};
+
+    /* compensação de relógio entre entrada e saída (só o callback mexe) */
+    int mInBurst = 0;
+    int mSteady = 0;
+    float mAvgAvail = 0.0f, mTargetAvail = 0.0f;
+    std::atomic<int> mCorrections{0};
 
     /* pedido atual do usuário (para reabrir depois de desconectar) */
     bool mWanted = false;

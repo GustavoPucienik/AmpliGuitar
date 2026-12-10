@@ -46,12 +46,17 @@ data class EngineInfo(
     val outBuffer: Int = 0,
     val xruns: Int = 0,
     val restarts: Int = 0,
+    /** vezes em que faltou amostra na entrada */
+    val shortfalls: Int = 0,
+    /** amostras descartadas/repetidas para acompanhar o relógio da saída */
+    val corrections: Int = 0,
 ) {
     companion object {
-        fun from(v: IntArray) = if (v.size < 12) EngineInfo() else EngineInfo(
+        fun from(v: IntArray) = if (v.size < 14) EngineInfo() else EngineInfo(
             running = v[0] != 0, unprocessed = v[1] != 0, inRate = v[2], outRate = v[3],
             inChannels = v[4], outChannels = v[5], inExclusive = v[6] != 0, outExclusive = v[7] != 0,
             outBurst = v[8], outBuffer = v[9], xruns = v[10], restarts = v[11],
+            shortfalls = v[12], corrections = v[13],
         )
     }
 }
