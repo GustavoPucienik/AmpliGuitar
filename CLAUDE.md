@@ -4,19 +4,21 @@ Amplificador de guitarra para Android (Kotlin + Compose + C++/Oboe). O plano com
 com as etapas e os critérios de aceite, está em `PLANO.md`. Trabalhar uma etapa por vez.
 
 Estado: Etapa 1 escrita (entrada/saída, medidores, latência, mudo, ganho/volume),
-ainda não testada no Redmi 14C.
+compila (`assembleDebug` OK); ainda não testada no Redmi 14C.
 
 ## Ambiente (Windows, Git Bash)
 
-O Gradle 8.13 precisa de JDK 17–21: usar o JBR do Android Studio, não o JDK 25 do sistema.
+O Gradle 8.13 precisa de JDK 17–21: usar o JDK 21 portátil em `%LOCALAPPDATA%Androidjdk21`
+(o Java 25 do sistema não serve). SDK em `%LOCALAPPDATA%AndroidSdk`, instalado pelo terminal
+com `cmdline-tools/latest/bin/android.exe sdk install ...` (o sdkmanager virou "Android CLI").
 
 ```bash
-export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
+export JAVA_HOME="$LOCALAPPDATA/Android/jdk21"
 export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 ```
 
-O NDK e o CMake são baixados pelo Gradle na primeira compilação (com as licenças do SDK aceitas).
+Instalados: platform-tools, platforms/android-36, build-tools 35 e 36, ndk/27.0.12077973, cmake/3.22.1.
 
 ## Comandos
 
