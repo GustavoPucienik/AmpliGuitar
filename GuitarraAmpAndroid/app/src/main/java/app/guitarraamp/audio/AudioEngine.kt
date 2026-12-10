@@ -20,6 +20,12 @@ object AudioEngine {
     external fun setPreset(values: FloatArray)
     external fun setMute(on: Boolean)
 
+    /** Liga/ajusta o metrônomo (bpm 30..240, beats 2/3/4/6, volume 0..1). */
+    external fun setMetronome(on: Boolean, bpm: Float, beats: Int, volume: Float)
+
+    /** Batida atual (0 = primeira do compasso); -1 = desligado. */
+    external fun getBeat(): Int
+
     /** [picoEntrada, picoSaida, clip]; zera os picos a cada leitura. */
     external fun getMeters(): FloatArray
 

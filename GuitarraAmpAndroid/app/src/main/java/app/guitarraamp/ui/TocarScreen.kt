@@ -29,7 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -184,9 +184,81 @@ fun TocarScreen(state: UiState, vm: MainViewModel) {
             Text(if (state.muted) "MUDO (toque para voltar)" else "Mudo", style = MaterialTheme.typography.titleLarge)
         }
 
-        // ---- ajustes rápidos (o resto vem na aba Amp) ----
-        Controle("Ganho", "${state.preset.ganhoDb.roundToInt()} dB", state.preset.ganhoDb, -12f..36f, vm::setGanho)
-        Controle("Volume", "${(state.preset.volume * 100).roundToInt()}%", state.preset.volume, 0f..1.5f, vm::setVolume)
+        Presets(state, vm)
+    }
+}
+
+@Composable
+private fun Presets(state: UiState, vm: MainViewModel) {
+    var renomear by remember { mutableStateOf(false) }
+    var restaurar by remember { mutableStateOf(false) }
+
+    Quadro("Presets") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            state.presets.chunked(2).forEachIndexed { linha, par ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    par.forEachIndexed { col, p ->
+                        val i = linha * 2 + col
+                        val sel = i == state.presetSel
+                        val nome = if (sel && state.modificado) "${p.nome} *" else p.nome
+                        val mod = Modifier.weight(1f).heightIn(min = 56.dp)
+                        if (sel) {
+                            Button(onClick = { vm.escolherPreset(i) }, modifier = mod) {
+                                Text(nome, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else {
+                            OutlinedButton(onClick = { vm.escolherPreset(i) }, modifier = mod) {
+                                Text(nome, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+            if (state.modificado) {
+                Text("* mudanças não salvas", style = MaterialTheme.typography.bodySmall, color = Laranja)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = vm::salvarPreset, enabled = state.modificado,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Salvar") }
+                OutlinedButton(onClick = { renomear = true },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Renomear") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = vm::desfazerMudancas, enabled = state.modificado,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Desfazer mudanças") }
+                OutlinedButton(onClick = { restaurar = true },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Restaurar fábrica") }
+            }
+        }
+    }
+
+    if (renomear) {
+        var nome by remember { mutableStateOf(state.presets[state.presetSel].nome) }
+        AlertDialog(
+            onDismissRequest = { renomear = false },
+            title = { Text("Renomear preset") },
+            text = {
+                OutlinedTextField(value = nome, onValueChange = { nome = it.take(31) }, singleLine = true,
+                    label = { Text("Nome") })
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.renomearPreset(nome); renomear = false }, enabled = nome.isNotBlank()) {
+                    Text("Renomear")
+                }
+            },
+            dismissButton = { TextButton(onClick = { renomear = false }) { Text("Cancelar") } },
+        )
+    }
+    if (restaurar) {
+        AlertDialog(
+            onDismissRequest = { restaurar = false },
+            title = { Text("Restaurar presets de fábrica?") },
+            text = { Text("Os 6 presets voltam para Limpo, Limpo Strato, Crunch, Rock, Metal e Solo. Os seus ajustes salvos serão perdidos.") },
+            confirmButton = {
+                TextButton(onClick = { vm.restaurarFabrica(); restaurar = false }) { Text("Restaurar") }
+            },
+            dismissButton = { TextButton(onClick = { restaurar = false }) { Text("Cancelar") } },
+        )
     }
 }
 
@@ -228,22 +300,5 @@ private fun Medidor(titulo: String, valor: Float) {
             }
             Box(Modifier.fillMaxHeight().fillMaxWidth(valor.coerceIn(0f, 1f)).background(cor))
         }
-    }
-}
-
-@Composable
-private fun Controle(
-    titulo: String,
-    texto: String,
-    valor: Float,
-    faixa: ClosedFloatingPointRange<Float>,
-    onMudar: (Float) -> Unit,
-) {
-    Column {
-        Row {
-            Text(titulo, modifier = Modifier.weight(1f))
-            Text(texto, color = Laranja)
-        }
-        Slider(value = valor, onValueChange = onMudar, valueRange = faixa, modifier = Modifier.heightIn(min = 48.dp))
     }
 }

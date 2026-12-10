@@ -30,6 +30,9 @@ public:
 
     void setPreset(const float *values, int n);
     void setMute(bool on);
+    void setMetronome(bool on, float bpm, int beats, float volume);
+    /* batida atual (0 = primeira do compasso); -1 = metrônomo desligado */
+    int getBeat();
     /* [picoEntrada, picoSaida, clip] e zera os picos */
     void getMeters(float out[3]);
     float getFrequency();

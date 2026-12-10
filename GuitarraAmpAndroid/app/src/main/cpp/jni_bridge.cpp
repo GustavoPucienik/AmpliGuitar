@@ -48,6 +48,16 @@ JNIEXPORT void JNICALL JNI(setMute)(JNIEnv *, jobject, jboolean on)
     if (g_engine) g_engine->setMute(on == JNI_TRUE);
 }
 
+JNIEXPORT void JNICALL JNI(setMetronome)(JNIEnv *, jobject, jboolean on, jfloat bpm, jint beats, jfloat volume)
+{
+    if (g_engine) g_engine->setMetronome(on == JNI_TRUE, bpm, beats, volume);
+}
+
+JNIEXPORT jint JNICALL JNI(getBeat)(JNIEnv *, jobject)
+{
+    return g_engine ? g_engine->getBeat() : -1;
+}
+
 JNIEXPORT jfloatArray JNICALL JNI(getMeters)(JNIEnv *env, jobject)
 {
     float m[3] = {0, 0, 0};

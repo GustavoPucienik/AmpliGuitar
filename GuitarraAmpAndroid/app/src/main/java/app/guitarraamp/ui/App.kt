@@ -1,6 +1,8 @@
 package app.guitarraamp.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -24,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -67,24 +70,20 @@ fun App(vm: MainViewModel = viewModel()) {
         },
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
+            val paisagem = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             when (aba) {
                 0 -> TocarScreen(state, vm)
-                1 -> EmBreve("Amp", 3)
-                2 -> EmBreve("Efeitos", 3)
-                3 -> EmBreve("Afinador", 3)
-                else -> EmBreve("Metrônomo e gravação", 4)
+                1, 2 -> if (paisagem) {
+                    // em paisagem, Amp e Efeitos ficam lado a lado
+                    Row(Modifier.fillMaxSize()) {
+                        AmpScreen(state, vm, Modifier.weight(1f))
+                        EfeitosScreen(state, vm, Modifier.weight(1f))
+                    }
+                } else if (aba == 1) AmpScreen(state, vm) else EfeitosScreen(state, vm)
+                3 -> AfinadorScreen(state, vm)
+                else -> MetronomoScreen(state, vm)
             }
         }
     }
 }
 
-@Composable
-private fun EmBreve(nome: String, etapa: Int) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(
-            "$nome chega na Etapa $etapa.",
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-    }
-}

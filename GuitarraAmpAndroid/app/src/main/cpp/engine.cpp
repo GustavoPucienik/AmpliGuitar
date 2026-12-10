@@ -359,6 +359,21 @@ void Engine::setMute(bool on)
     if (mMotor) mMotor->mudo = on ? 1 : 0;
 }
 
+void Engine::setMetronome(bool on, float bpm, int beats, float volume)
+{
+    if (!mMotor) return;
+    mMotor->bpm = bpm < 20 ? 20 : bpm;
+    mMotor->compasso = beats < 1 ? 4 : beats;
+    mMotor->metro_vol = volume;
+    if ((mMotor->metro_on != 0) != on) motor_metronomo(mMotor, on ? 1 : 0);
+}
+
+int Engine::getBeat()
+{
+    if (!mMotor || !mMotor->metro_on) return -1;
+    return mMotor->metro_batida;
+}
+
 void Engine::getMeters(float out[3])
 {
     if (!mMotor) { out[0] = out[1] = out[2] = 0; return; }
