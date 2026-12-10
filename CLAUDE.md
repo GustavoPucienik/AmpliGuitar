@@ -8,8 +8,8 @@ compila (`assembleDebug` OK); ainda não testada no Redmi 14C.
 
 ## Ambiente (Windows, Git Bash)
 
-O Gradle 8.13 precisa de JDK 17–21: usar o JDK 21 portátil em `%LOCALAPPDATA%Androidjdk21`
-(o Java 25 do sistema não serve). SDK em `%LOCALAPPDATA%AndroidSdk`, instalado pelo terminal
+O Gradle 8.13 precisa de JDK 17–21: usar o JDK 21 portátil em `%LOCALAPPDATA%/Android/jdk21`
+(o Java 25 do sistema não serve). SDK em `%LOCALAPPDATA%/Android/Sdk`, instalado pelo terminal
 com `cmdline-tools/latest/bin/android.exe sdk install ...` (o sdkmanager virou "Android CLI").
 
 ```bash
