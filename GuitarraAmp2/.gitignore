@@ -1,0 +1,6 @@
+# binários e arquivos gerados ao rodar
+*.exe
+*.o
+guitarraamp
+guitarraamp.ini
+gravacoes/
