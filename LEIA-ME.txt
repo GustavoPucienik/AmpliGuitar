@@ -1,0 +1,70 @@
+GuitarraAmp 2 - amplificador de guitarra para o computador
+===========================================================
+
+COMO LIGAR A GUITARRA
+- Guitarra -> cabo P10 -> adaptador P10/P2 -> entrada de MICROFONE do notebook.
+  * Entrada rosa separada: ligue direto.
+  * Entrada única (desenho de fone + microfone): use o "adaptador divisor
+    P2 fone e microfone"; a guitarra vai na saída rosa (microfone).
+- Ouça de preferência num fone com fio (Bluetooth sempre atrasa 150-300 ms).
+
+COMO ABRIR
+1. Descompacte a pasta inteira (não rode de dentro do .zip).
+2. Dê dois cliques em GuitarraAmp.exe.
+   Se aparecer "O Windows protegeu o computador": "Mais informações" > "Executar assim mesmo".
+3. No topo, escolha a Entrada (geralmente "Microfone ...") e a Saída e clique em Aplicar.
+   O programa lembra a escolha na próxima vez.
+4. Toque. A barra "Entrada" (quadro Sinal) deve se mexer.
+
+O QUE TEM NA JANELA
+- Afinador: ponteiro, nota (Dó, Ré, Mi...) e quanto está fora em cents.
+  Verde = afinado. Cordas soltas da guitarra: Mi2 Lá2 Ré3 Sol3 Si3 Mi4.
+- Sinal: medidores de entrada e saída. "CLIP!" = muito forte, abaixe o volume da guitarra.
+- Amplificador:
+  * Ganho: quanto o sinal da guitarra é aumentado.
+  * Noise gate: corta o chiado quando você não está tocando. Se cortar o fim
+    das notas, puxe o limiar para a esquerda.
+  * Distorção: liga e escolhe a quantidade.
+  * Equalizador: Graves, Médios e Agudos (como num amplificador).
+  * Caixa: simula a caixa do amplificador. Deixa a distorção bem menos "chiada".
+    Você pode usar a caixa interna ou carregar um IR (.wav) de caixa de verdade:
+    clique em "Carregar IR" ou arraste o arquivo .wav para a janela.
+    Há muitos IRs grátis na internet (procure por "free guitar cab IR").
+- Efeitos: Eco (tempo e mistura) e Reverb (tamanho e mistura).
+- Metrônomo: BPM, compasso (2, 3, 4 ou 6) e volume. A primeira batida é mais aguda.
+- Gravação: grava a guitarra já com os efeitos (sem o metrônomo) em WAV,
+  na pasta "gravacoes" ao lado do programa. "Abrir pasta" mostra os arquivos.
+- Presets: 6 memórias (F1 a F6). Ajuste o som, dê um nome e clique em
+  "Salvar ajustes neste preset". "Desfazer mudanças" volta ao preset salvo.
+  Presets de fábrica: Limpo, Limpo Strato (pos. 4), Crunch, Rock, Metal e Solo.
+
+ATALHOS
+  F1-F6   trocar de preset        D       liga/desliga distorção
+  M       mudo                    T       afinador
+  Espaço  metrônomo
+
+A janela pode ser redimensionada ou maximizada; tudo aumenta junto.
+
+DICAS DE SOM NA G-101
+- Rock/Metal: preset Rock ou Metal + chave na posição 1 (humbucker).
+- Limpo "de Strato": preset Limpo Strato + chave na posição 4.
+- Solo: preset Solo (já vem com eco) + posição 1, volume da guitarra no máximo.
+
+SE NÃO FUNCIONAR
+- Configurações do Windows > Privacidade > Microfone: permita apps da área de trabalho.
+- Painel de som > Gravação > propriedades do microfone:
+  * desligue "Melhorias"/"Aprimoramentos" e cancelamento de ruído;
+  * Níveis: 50-80%; "Aumento do microfone" em 0 ou +10 dB.
+- Barra de entrada parada = a guitarra não está chegando: confira a Entrada
+  escolhida e se o adaptador está na entrada de microfone. Clique em "Atualizar"
+  se você ligou um fone ou placa de som depois de abrir o programa.
+- As configurações ficam em guitarraamp.ini, ao lado do programa.
+  Apagar esse arquivo volta tudo ao padrão.
+
+CÓDIGO-FONTE (pasta "codigo")
+  app.c         janela (raylib + raygui)
+  audio.c       áudio (miniaudio), arquivos, gravação
+  motor.h       processamento: ganho, gate, distorção, EQ, caixa/IR, eco, reverb, metrônomo, afinador
+  plataforma.h  ligação entre os dois
+  Bibliotecas: miniaudio (domínio público/MIT-0), raylib e raygui (zlib), fonte DejaVu (livre).
+  Veja COMPILAR.txt.

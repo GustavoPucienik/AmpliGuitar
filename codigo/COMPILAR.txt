@@ -1,0 +1,28 @@
+Como compilar o GuitarraAmp 2
+=============================
+
+Precisa da raylib compilada SEM o módulo de áudio (o miniaudio deste projeto
+conflitaria com o que vem dentro da raylib):
+
+  git clone --depth 1 https://github.com/raysan5/raylib.git
+  cd raylib/src
+  make PLATFORM=PLATFORM_DESKTOP RAYLIB_MODULE_AUDIO=FALSE RAYLIB_MODULE_MODELS=FALSE
+
+Windows (MinGW-w64, no próprio Windows ou cruzado a partir do Linux):
+
+  gcc -O2 -I<raylib>/src -c audio.c -o audio.o
+  gcc -O2 -I<raylib>/src -c app.c -o app.o
+  gcc app.o audio.o <raylib>/src/libraylib.a -o GuitarraAmp.exe -static -mwindows ^
+      -lopengl32 -lgdi32 -lwinmm -lcomdlg32 -lole32 -lshell32
+
+  (no Linux, troque gcc por x86_64-w64-mingw32-gcc e, ao compilar a raylib,
+   acrescente: OS=Windows_NT PLATFORM_OS=WINDOWS CC=x86_64-w64-mingw32-gcc AR=x86_64-w64-mingw32-ar)
+
+Linux:
+
+  gcc -O2 -I<raylib>/src -c audio.c -o audio.o
+  gcc -O2 -I<raylib>/src -c app.c -o app.o
+  gcc app.o audio.o <raylib>/src/libraylib.a -o guitarraamp -lm -lpthread -ldl -lGL -lX11
+
+Por que dois arquivos .c? O <windows.h> (usado pelo miniaudio) tem nomes iguais
+aos da raylib (Rectangle, DrawText, CloseWindow...), então cada um fica no seu arquivo.
