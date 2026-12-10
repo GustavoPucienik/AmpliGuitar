@@ -18,4 +18,11 @@ Um adaptador P10 → P2 simples **não funciona**. Use:
 - um splitter P2 fone + microfone (TRRS), com a guitarra na saída rosa (microfone); ou
 - uma interface de áudio USB.
 
+Cuidados com o splitter P2:
+
+- **Não deixe o volume da guitarra no zero.** A saída fica em curto e o celular pode entender
+  como o botão play/pause do fone.
+- **O som pode ficar abafado ou fraco.** A entrada de microfone do celular carrega demais o
+  captador passivo. Uma interface com entrada de guitarra (alta impedância) resolve.
+
 Ouça de preferência num fone com fio: Bluetooth sempre atrasa 150–300 ms.

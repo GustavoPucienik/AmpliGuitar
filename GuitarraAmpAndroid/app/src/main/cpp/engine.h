@@ -38,7 +38,7 @@ public:
     float getFrequency();
     float getLatencyMs();
     /* ver jni_bridge.cpp / AudioEngine.kt para a ordem dos campos */
-    void getInfo(int out[14]);
+    void getInfo(int out[15]);
     std::string lastError();
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream *stream, void *audioData,
@@ -62,7 +62,13 @@ private:
     std::vector<float> mInBuf;
     int mInChannels = 1;
     std::atomic<int> mDrain{0};
-    std::atomic<int> mCushion{0};
+    /* folga inicial na entrada, em frames (blocos da entrada x 1 ou 2); só o callback mexe depois de abrir */
+    int mCushionFrames = 0;
+    int mCushionWait = 0;
+    bool mCushionDone = false;
+    static constexpr int kMaxCushionWait = 200;   /* não espera para sempre se a entrada não andar */
+    /* reabriu no padrão porque os dispositivos escolhidos falharam */
+    std::atomic<int> mFellBack{0};
 
     /* compensação de relógio entre entrada e saída (só o callback mexe) */
     int mInBurst = 0;

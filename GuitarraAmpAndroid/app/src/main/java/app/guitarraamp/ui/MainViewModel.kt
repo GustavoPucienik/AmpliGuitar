@@ -45,6 +45,8 @@ data class UiState(
     val latencyMs: Float = 0f,
     val info: EngineInfo = EngineInfo(),
     val error: String? = null,
+    /** aviso que não impede de tocar (ex.: voltou para o dispositivo padrão) */
+    val aviso: String? = null,
     /** o aparelho confirma suporte a entrada sem processamento */
     val unprocessedSupported: Boolean = false,
 
@@ -91,6 +93,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** dispositivos que o usuário escolheu (pelo nome), para voltar a usar quando forem replugados */
     private var entradaDesejada: String? = null
     private var saidaDesejada: String? = null
+    /** ids da última lista, para saber se algo foi plugado ou tirado */
+    private var idsAnteriores: Pair<Set<Int>, Set<Int>>? = null
 
     init {
         AudioEngine.create()
@@ -124,7 +128,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val novoOut = o.firstOrNull { it.id == s.outputId && it.id != 0 }?.id
             ?: o.firstOrNull { saidaDesejada != null && it.nome == saidaDesejada }?.id ?: 0
         _state.update { it.copy(inputs = i, outputs = o, inputId = novoIn, outputId = novoOut) }
-        if ((novoIn != s.inputId || novoOut != s.outputId) && s.running) {
+
+        val ids = i.map { it.id }.toSet() to o.map { it.id }.toSet()
+        val algoMudou = idsAnteriores != null && idsAnteriores != ids
+        idsAnteriores = ids
+        val escolhaMudou = novoIn != s.inputId || novoOut != s.outputId
+        // No "Padrão do sistema" quem reabre é o C++, quando o Android avisa a desconexão.
+        // Algumas versões não avisam: se algo foi plugado ou tirado, reabre por garantia.
+        val padraoAfetado = algoMudou && (novoIn == 0 || novoOut == 0)
+        if (s.running && (escolhaMudou || padraoAfetado)) {
             Log.i(TAG, "dispositivos mudaram; reabrindo (entrada $novoIn, saída $novoOut)")
             reabrir()
         }
@@ -280,7 +292,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun abrir() = engineLock.withLock {
         val s = _state.value
-        _state.update { it.copy(busy = true, error = null) }
+        _state.update { it.copy(busy = true, error = null, aviso = null) }
         pollJob?.cancel()
         val r = withContext(Dispatchers.IO) {
             AudioEngine.stop()
@@ -323,6 +335,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 error = AudioEngine.getLastError().ifBlank { "O áudio parou." })
                         }
                         break
+                    }
+                    if (info.fellBack && (_state.value.inputId != 0 || _state.value.outputId != 0)) {
+                        _state.update {
+                            it.copy(inputId = 0, outputId = 0,
+                                aviso = "Os dispositivos escolhidos não abriram; tocando no padrão do sistema.")
+                        }
                     }
                     _state.update { it.copy(latencyMs = lat, info = info) }
                 }

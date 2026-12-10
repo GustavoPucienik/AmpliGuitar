@@ -102,8 +102,8 @@ class DeviceRepository(context: Context) {
         AudioDeviceInfo.TYPE_USB_HEADSET,
         AudioDeviceInfo.TYPE_USB_ACCESSORY,
         AudioDeviceInfo.TYPE_LINE_ANALOG,
-        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-        TYPE_BLE_HEADSET,
+        // microfones Bluetooth ficam de fora: usam o modo de ligação (som de telefone)
+        // e só funcionam ativando esse modo à parte; para guitarra nunca servem
     )
 
     private fun saidaUtil(t: Int) = t in setOf(

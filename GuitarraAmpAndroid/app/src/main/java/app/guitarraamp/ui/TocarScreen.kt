@@ -116,6 +116,7 @@ fun TocarScreen(state: UiState, vm: MainViewModel) {
         }
 
         state.error?.let { Text(it, color = Vermelho) }
+        state.aviso?.let { Text(it, color = Laranja) }
 
         // ---- dispositivos ----
         Seletor("Entrada", state.inputs, state.inputId, vm::escolherEntrada)
@@ -185,6 +186,7 @@ fun TocarScreen(state: UiState, vm: MainViewModel) {
         }
 
         Presets(state, vm)
+        ComoLigar()
     }
 }
 
@@ -300,5 +302,48 @@ private fun Medidor(titulo: String, valor: Float) {
             }
             Box(Modifier.fillMaxHeight().fillMaxWidth(valor.coerceIn(0f, 1f)).background(cor))
         }
+    }
+}
+
+/** Dicas de ligação da guitarra (as armadilhas do splitter P2). */
+@Composable
+private fun ComoLigar() {
+    var aberto by remember { mutableStateOf(false) }
+    Quadro("Como ligar a guitarra") {
+        TextButton(onClick = { aberto = !aberto }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if (aberto) "Esconder dicas" else "Mostrar dicas")
+        }
+        if (aberto) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Dica(
+                    "Adaptador P10 → P2 simples não funciona",
+                    "Ele liga a guitarra no fone, que é saída. Use um splitter P2 fone + microfone " +
+                        "(guitarra na saída rosa) ou uma interface de áudio USB.",
+                )
+                Dica(
+                    "Não deixe o volume da guitarra no zero",
+                    "Com o volume no zero a saída da guitarra fica em curto, e o celular pode " +
+                        "entender como o botão play/pause do fone (pode abrir o player de música).",
+                )
+                Dica(
+                    "Som abafado ou fraco pela P2",
+                    "A entrada de microfone do celular \"puxa\" demais o captador passivo da guitarra. " +
+                        "Aumente o Ganho e os Agudos; para som melhor, use uma interface com " +
+                        "entrada para guitarra (alta impedância), por USB ou P2.",
+                )
+                Dica(
+                    "Ouça num fone com fio",
+                    "Bluetooth sempre atrasa 150–300 ms, o que atrapalha tocar.",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Dica(titulo: String, texto: String) {
+    Column {
+        Text(titulo, fontWeight = FontWeight.Bold)
+        Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

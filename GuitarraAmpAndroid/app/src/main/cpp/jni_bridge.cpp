@@ -79,10 +79,10 @@ JNIEXPORT jfloat JNICALL JNI(getLatencyMs)(JNIEnv *, jobject)
 
 JNIEXPORT jintArray JNICALL JNI(getInfo)(JNIEnv *env, jobject)
 {
-    int v[14] = {0};
+    int v[15] = {0};
     if (g_engine) g_engine->getInfo(v);
-    jintArray a = env->NewIntArray(14);
-    env->SetIntArrayRegion(a, 0, 14, v);
+    jintArray a = env->NewIntArray(15);
+    env->SetIntArrayRegion(a, 0, 15, v);
     return a;
 }
 

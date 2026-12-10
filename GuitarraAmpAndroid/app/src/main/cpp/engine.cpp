@@ -65,6 +65,7 @@ int Engine::start(int inputId, int outputId, bool lowLatency)
     if (!mMotor) { mLastError = "Sem memória para o motor"; return (int)Result::ErrorNoMemory; }
     closeStreams();
     mReqIn = inputId; mReqOut = outputId; mReqLowLatency = lowLatency;
+    mFellBack = 0;
     Result r = openStreams(inputId, outputId, lowLatency);
     if (r != Result::OK) {
         closeStreams();
@@ -147,8 +148,10 @@ Result Engine::openStreams(int inputId, int outputId, bool lowLatency)
 
     /* começo do fluxo: descarta o que acumulou na entrada e deixa uma folga */
     mDrain = 20;
-    mCushion = lowLatency ? 1 : 2;
     mInBurst = mIn->getFramesPerBurst();
+    mCushionFrames = (lowLatency ? 1 : 2) * (mInBurst > 0 ? mInBurst : 192);
+    mCushionWait = 0;
+    mCushionDone = false;
     mSteady = 0;
     mAvgAvail = mTargetAvail = 0.0f;
     mInRaw = mIn.get();
@@ -201,6 +204,11 @@ void Engine::restartAfterDisconnect()
         LOGW("reabrir com os dispositivos escolhidos falhou; usando o padrão");
         closeStreams();
         r = openStreams(0, 0, mReqLowLatency);
+        if (r == Result::OK) {
+            /* daqui em diante usa o padrão; o Kotlin vê o aviso em getInfo e atualiza a tela */
+            mReqIn = mReqOut = 0;
+            mFellBack = 1;
+        }
     }
     if (r != Result::OK) {
         closeStreams();
@@ -244,11 +252,21 @@ DataCallbackResult Engine::onAudioReady(AudioStream *stream, void *audioData, in
         memset(out, 0, sizeof(float) * (size_t)numFrames * outCh);
         return DataCallbackResult::Continue;
     }
-    if (mCushion > 0) {
-        /* não lê nesta volta: a entrada fica com um bloco de folga e não falta amostra */
-        mCushion--;
-        memset(out, 0, sizeof(float) * (size_t)numFrames * outCh);
-        return DataCallbackResult::Continue;
+    if (!mCushionDone) {
+        /* folga medida em blocos DA ENTRADA (como a FullDuplexStream da Oboe): espera
+           acumular o bloco pedido + a folga antes de começar a ler. Se a entrada entrega
+           pedaços maiores que os da saída, uma folga em blocos da saída não cobriria o
+           intervalo entre um pedaço e outro e faltaria amostra o tempo todo. */
+        bool pronto = true;
+        if (in) {
+            auto av = in->getAvailableFrames();
+            pronto = !av || av.value() >= mCushionFrames + numFrames;
+        }
+        if (!pronto && ++mCushionWait < kMaxCushionWait) {
+            memset(out, 0, sizeof(float) * (size_t)numFrames * outCh);
+            return DataCallbackResult::Continue;
+        }
+        mCushionDone = true;
     }
 
     /* ---- compensação de relógio ----
@@ -400,7 +418,7 @@ float Engine::getLatencyMs()
     return (float)(1000.0 * frames / sr);
 }
 
-void Engine::getInfo(int o[14])
+void Engine::getInfo(int o[15])
 {
     std::lock_guard<std::mutex> g(mLock);
     bool ok = mIn && mOut;
@@ -420,6 +438,7 @@ void Engine::getInfo(int o[14])
     o[11] = mRestarts;
     o[12] = mInputShortfalls;
     o[13] = mCorrections;
+    o[14] = mFellBack;
 }
 
 std::string Engine::lastError()
